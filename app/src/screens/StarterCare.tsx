@@ -19,25 +19,30 @@ function Seg({ value, set, label }: { value: T; set: (t: T) => void; label: stri
   );
 }
 
-const KIND_TEXT: Record<StarterLogKind, string> = { fed: 'האכלתי', discard: 'זרקתי', used: 'השתמשתי בבצק', convert: 'המרתי סוג', fridge: 'הכנסתי למקרר', out: 'הוצאתי מהמקרר' };
+const KIND_TEXT: Record<StarterLogKind, string> = { fed: 'האכלתי', discard: 'זרקתי', used: 'השתמשתי בבצק', split: 'הפרדתי חלק', convert: 'המרתי סוג', fridge: 'הכנסתי למקרר', out: 'הוצאתי מהמקרר' };
 
 export const logText = (e: StarterLogEntry): string => {
   const g = e.grams !== undefined ? ` ${Math.round(e.grams)} ג'` : '';
   const t = e.type ? ` ל${e.type === 'stiff' ? 'קשה' : 'נוזלי'}` : '';
-  return `${KIND_TEXT[e.kind]}${e.kind === 'fed' ? ` (יש עכשיו${g})` : g}${t}`;
+  return `${KIND_TEXT[e.kind]}${e.kind === 'fed' ? ` (יש עכשיו${g})` : g}${e.kind === 'split' ? ` להפוך ל${e.type === 'stiff' ? 'קשה' : 'נוזלי'}` : t}`;
 };
 
 /** what I did with the starter, on its own: remembers when, how much, and what was thrown away */
-function StarterLog() {
+function StarterLog({ onSplit }: { onSplit: (grams: number, to: T) => void }) {
   const { starter } = useStore();
   const [kind, setKind] = useState<StarterLogKind>('fed');
   const [n, setN] = useState('');
   const [type, setType] = useState<T>(starter.type === 'stiff' ? 'liquid' : 'stiff');
-  const needsGrams = kind === 'fed' || kind === 'discard' || kind === 'used';
+  const needsGrams = kind === 'fed' || kind === 'discard' || kind === 'used' || kind === 'split';
   const g = parseFloat(n);
   const ok = !needsGrams || (Number.isFinite(g) && g >= 0);
   const log = starter.log ?? [];
-  const save = () => { logStarter(kind, needsGrams ? g : undefined, kind === 'convert' ? type : undefined); setN(''); };
+  const other: T = starter.type === 'stiff' ? 'liquid' : 'stiff';
+  const save = () => {
+    logStarter(kind, needsGrams ? g : undefined, kind === 'convert' ? type : kind === 'split' ? other : undefined);
+    if (kind === 'split') onSplit(g, other);
+    setN('');
+  };
   return (
     <section class="card" aria-label="יומן הסטארטר" data-testid="starter-log">
       <strong>מה עשיתי עם הסטארטר</strong>
@@ -47,9 +52,10 @@ function StarterLog() {
           <button class={`chip ${kind === k ? 'on' : ''}`} aria-pressed={kind === k} onClick={() => setKind(k)}>{KIND_TEXT[k]}</button>
         ))}
       </div>
-      {needsGrams && <label class="field">{kind === 'fed' ? 'כמה יש עכשיו (גרם)' : kind === 'discard' ? 'כמה זרקתי (גרם)' : 'כמה לקחתי (גרם)'}<input type="number" inputMode="numeric" min="0" aria-label="כמות בגרם" value={n} onInput={(e) => setN(e.currentTarget.value)} /></label>}
+      {needsGrams && <label class="field">{kind === 'fed' ? 'כמה יש עכשיו (גרם)' : kind === 'discard' ? 'כמה זרקתי (גרם)' : kind === 'split' ? `כמה להפריד להפיכה ל${other === 'stiff' ? 'קשה' : 'נוזלי'} (גרם)` : 'כמה לקחתי (גרם)'}<input type="number" inputMode="numeric" min="0" aria-label="כמות בגרם" value={n} onInput={(e) => setN(e.currentTarget.value)} /></label>}
       {kind === 'convert' && <Seg value={type} set={setType} label="לאיזה סוג" />}
-      <button class="btn primary small" disabled={!ok} onClick={save}>שמור ביומן</button>
+      {kind === 'split' && <span class="muted">הסטארטר שלך נשאר כמו שהוא, והחלק שהפרדת עובר לתוכנית למטה.</span>}
+      <button class="btn primary small" disabled={!ok} onClick={save}>{kind === 'split' ? 'הפרד ותכנן' : 'שמור ביומן'}</button>
       {log.length > 0 && (
         <ul style="padding-inline-start:18px;margin:0;display:flex;flex-direction:column;gap:4px">
           {log.slice(0, 5).map((e) => (
@@ -101,7 +107,7 @@ export function StarterCare() {
       </div>
       <span class="muted">בלי קשר לאפייה: להגדיל, להפוך קשה לנוזלי (או להפך) ולהגיע לכמות שרוצים בזמן שרוצים. כל שלב הופך לשעון.</span>
 
-      <StarterLog />
+      <StarterLog onSplit={(g, to) => { setHave(g); setFrom(to === 'liquid' ? 'stiff' : 'liquid'); setTo(to); setFridge(false); }} />
 
       <section class="card">
         <strong>מה יש לי</strong>
