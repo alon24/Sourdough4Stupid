@@ -98,6 +98,24 @@ test('starter care: home link, plan from 30 g stiff to 300 g liquid, alarms star
   await expect(page.locator('main')).toContainText('סטארטר נוזלי 300');
 });
 
+test('starter log: remembers feeding, discard and conversion, shown on the starter card', async ({ page }) => {
+  await page.goto('/#/care');
+  await page.getByRole('button', { name: 'האכלתי' }).click();
+  await page.getByLabel('כמות בגרם').fill('120');
+  await page.getByRole('button', { name: 'שמור ביומן' }).click();
+  await page.getByRole('button', { name: 'זרקתי' }).click();
+  await page.getByLabel('כמות בגרם').fill('20');
+  await page.getByRole('button', { name: 'שמור ביומן' }).click();
+  await expect(page.getByTestId('starter-now')).toContainText('100');
+  await page.getByRole('button', { name: 'המרתי סוג' }).click();
+  await page.getByRole('button', { name: 'שמור ביומן' }).click();
+  await expect(page.getByTestId('starter-log-item')).toHaveCount(3);
+  await page.reload();
+  await expect(page.getByTestId('starter-log-item').first()).toContainText('המרתי סוג');
+  await page.goto('/#/more');
+  await expect(page.getByTestId('starter-last')).toContainText('זרקת 20');
+});
+
 test('calculator survives empty input', async ({ page }) => {
   await page.goto('/#/calc');
   await page.getByLabel('צריך (גרם)').fill('');

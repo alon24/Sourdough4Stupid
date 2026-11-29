@@ -23,6 +23,35 @@ export interface Starter {
   known?: boolean;
   /** the baker has no starter yet */
   none?: boolean;
+  /** what the baker did with the starter, newest first (kept with the starter so it syncs with it) */
+  log?: StarterLogEntry[];
+}
+
+export type StarterLogKind = 'fed' | 'discard' | 'used' | 'convert' | 'fridge' | 'out';
+
+export interface StarterLogEntry {
+  at: number;
+  kind: StarterLogKind;
+  /** grams involved: what there is after feeding, or what was thrown away or used */
+  grams?: number;
+  /** grams on hand after this action */
+  left?: number;
+  type?: StarterType;
+}
+
+/** the baker did something with the starter: remember when, how much, and update what the app thinks it holds */
+export function logStarter(kind: StarterLogKind, grams?: number, type?: StarterType): void {
+  const st = state.starter;
+  const now = Date.now();
+  const on = st.grams ?? 0;
+  const patch: Partial<Starter> = { known: true, none: false };
+  if (kind === 'fed') { patch.grams = grams ?? on; patch.lastFedAt = now; patch.inFridge = false; patch.weak = false; }
+  else if (kind === 'discard' || kind === 'used') patch.grams = Math.max(0, on - (grams ?? 0));
+  else if (kind === 'convert' && type) { patch.type = type; patch.hydration = type === 'stiff' ? 0.5 : 1; }
+  else if (kind === 'fridge') patch.inFridge = true;
+  else if (kind === 'out') patch.inFridge = false;
+  const entry: StarterLogEntry = { at: now, kind, ...(grams !== undefined ? { grams } : {}), ...(type ? { type } : {}), left: patch.grams ?? on };
+  setState({ starter: { ...st, ...patch, log: [entry, ...(st.log ?? [])].slice(0, 100) } });
 }
 
 export interface ActivePlan {

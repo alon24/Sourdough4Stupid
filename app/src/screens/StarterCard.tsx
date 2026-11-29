@@ -37,6 +37,14 @@ export function StarterCard() {
           <span class="sub">{starter.name}</span>
           <span class="big">{mood}</span>
           <span>{advice}</span>
+          {starter.log?.[0] && (
+            <span class="muted" data-testid="starter-last">
+              טיפלנו לאחרונה לפני {Math.max(0, Math.floor((Date.now() - starter.log[0].at) / 86_400_000))} ימים
+              {starter.grams !== undefined ? ` · יש בערך ${Math.round(starter.grams)} ג'` : ''}
+              {(() => { const d = starter.log!.filter((e) => e.kind === 'discard').slice(0, 1)[0]; return d ? ` · זרקת ${Math.round(d.grams ?? 0)} ג' (${new Date(d.at).toLocaleDateString('he-IL')})` : ''; })()}
+            </span>
+          )}
+          <a class="btn small" href="#/care" style="color:#2B1D3A;border-color:#2B1D3A">מה עשיתי עם הסטארטר / טיפול</a>
           <div class="row" style="justify-content:flex-start;flex-wrap:wrap">
             <button class="btn primary small" onClick={() => markFed({ lastFedAt: Date.now(), inFridge: false })}>
               האכלתי עכשיו

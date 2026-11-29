@@ -1,7 +1,7 @@
 import { useState } from 'preact/hooks';
 import { starterPlan, type Step } from '../../../core/src/index';
 import { dayName, hhmm } from '../format';
-import { addPlan, daysSinceFed, useStore } from '../store';
+import { addPlan, daysSinceFed, logStarter, useStore, type StarterLogEntry, type StarterLogKind } from '../store';
 
 const HOUR = 3_600_000;
 type T = 'stiff' | 'liquid';
@@ -16,6 +16,48 @@ function Seg({ value, set, label }: { value: T; set: (t: T) => void; label: stri
       <button class={value === 'stiff' ? 'on' : ''} aria-pressed={value === 'stiff'} onClick={() => set('stiff')}>קשה (50%)</button>
       <button class={value === 'liquid' ? 'on' : ''} aria-pressed={value === 'liquid'} onClick={() => set('liquid')}>נוזלי (100%)</button>
     </div>
+  );
+}
+
+const KIND_TEXT: Record<StarterLogKind, string> = { fed: 'האכלתי', discard: 'זרקתי', used: 'השתמשתי בבצק', convert: 'המרתי סוג', fridge: 'הכנסתי למקרר', out: 'הוצאתי מהמקרר' };
+
+export const logText = (e: StarterLogEntry): string => {
+  const g = e.grams !== undefined ? ` ${Math.round(e.grams)} ג'` : '';
+  const t = e.type ? ` ל${e.type === 'stiff' ? 'קשה' : 'נוזלי'}` : '';
+  return `${KIND_TEXT[e.kind]}${e.kind === 'fed' ? ` (יש עכשיו${g})` : g}${t}`;
+};
+
+/** what I did with the starter, on its own: remembers when, how much, and what was thrown away */
+function StarterLog() {
+  const { starter } = useStore();
+  const [kind, setKind] = useState<StarterLogKind>('fed');
+  const [n, setN] = useState('');
+  const [type, setType] = useState<T>(starter.type === 'stiff' ? 'liquid' : 'stiff');
+  const needsGrams = kind === 'fed' || kind === 'discard' || kind === 'used';
+  const g = parseFloat(n);
+  const ok = !needsGrams || (Number.isFinite(g) && g >= 0);
+  const log = starter.log ?? [];
+  const save = () => { logStarter(kind, needsGrams ? g : undefined, kind === 'convert' ? type : undefined); setN(''); };
+  return (
+    <section class="card" aria-label="יומן הסטארטר" data-testid="starter-log">
+      <strong>מה עשיתי עם הסטארטר</strong>
+      <span class="muted" data-testid="starter-now">{starter.known ? `${starter.type === 'stiff' ? 'קשה' : 'נוזלי'}, ${starter.grams !== undefined ? `בערך ${Math.round(starter.grams)} ג'` : 'כמות לא ידועה'}, ${starter.inFridge ? 'במקרר' : 'בחוץ'}` : 'עוד לא הגדרת סטארטר'}</span>
+      <div class="chips" role="group" aria-label="מה עשיתי">
+        {(Object.keys(KIND_TEXT) as StarterLogKind[]).map((k) => (
+          <button class={`chip ${kind === k ? 'on' : ''}`} aria-pressed={kind === k} onClick={() => setKind(k)}>{KIND_TEXT[k]}</button>
+        ))}
+      </div>
+      {needsGrams && <label class="field">{kind === 'fed' ? 'כמה יש עכשיו (גרם)' : kind === 'discard' ? 'כמה זרקתי (גרם)' : 'כמה לקחתי (גרם)'}<input type="number" inputMode="numeric" min="0" aria-label="כמות בגרם" value={n} onInput={(e) => setN(e.currentTarget.value)} /></label>}
+      {kind === 'convert' && <Seg value={type} set={setType} label="לאיזה סוג" />}
+      <button class="btn primary small" disabled={!ok} onClick={save}>שמור ביומן</button>
+      {log.length > 0 && (
+        <ul style="padding-inline-start:18px;margin:0;display:flex;flex-direction:column;gap:4px">
+          {log.slice(0, 5).map((e) => (
+            <li data-testid="starter-log-item"><span class="muted">{dayName(e.at)} {hhmm(e.at)}</span> · {logText(e)}</li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
@@ -58,6 +100,8 @@ export function StarterCare() {
         <h1>טיפול בסטארטר</h1>
       </div>
       <span class="muted">בלי קשר לאפייה: להגדיל, להפוך קשה לנוזלי (או להפך) ולהגיע לכמות שרוצים בזמן שרוצים. כל שלב הופך לשעון.</span>
+
+      <StarterLog />
 
       <section class="card">
         <strong>מה יש לי</strong>
