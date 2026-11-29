@@ -116,6 +116,20 @@ test('starter log: remembers feeding, discard and conversion, shown on the start
   await expect(page.getByTestId('starter-last')).toContainText('זרקת 20');
 });
 
+test('starter log: split off a liquid portion keeps the stiff starter and fills the planner', async ({ page }) => {
+  await page.goto('/#/care');
+  await page.getByRole('button', { name: 'האכלתי' }).click();
+  await page.getByLabel('כמות בגרם').fill('100');
+  await page.getByRole('button', { name: 'שמור ביומן' }).click();
+  await page.getByRole('button', { name: 'הפרדתי חלק' }).click();
+  await page.getByLabel('כמות בגרם').fill('10');
+  await page.getByRole('button', { name: 'הפרד ותכנן' }).click();
+  await expect(page.getByTestId('starter-now')).toContainText('90');
+  await expect(page.getByTestId('starter-now')).toContainText('קשה');
+  await expect(page.getByLabel('כמה יש (גרם)')).toHaveValue('10');
+  await expect(page.getByTestId('starter-log-item').first()).toContainText('להפוך לנוזלי');
+});
+
 test('calculator survives empty input', async ({ page }) => {
   await page.goto('/#/calc');
   await page.getByLabel('צריך (גרם)').fill('');

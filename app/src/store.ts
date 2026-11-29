@@ -27,7 +27,7 @@ export interface Starter {
   log?: StarterLogEntry[];
 }
 
-export type StarterLogKind = 'fed' | 'discard' | 'used' | 'convert' | 'fridge' | 'out';
+export type StarterLogKind = 'fed' | 'discard' | 'used' | 'split' | 'convert' | 'fridge' | 'out';
 
 export interface StarterLogEntry {
   at: number;
@@ -46,7 +46,7 @@ export function logStarter(kind: StarterLogKind, grams?: number, type?: StarterT
   const on = st.grams ?? 0;
   const patch: Partial<Starter> = { known: true, none: false };
   if (kind === 'fed') { patch.grams = grams ?? on; patch.lastFedAt = now; patch.inFridge = false; patch.weak = false; }
-  else if (kind === 'discard' || kind === 'used') patch.grams = Math.max(0, on - (grams ?? 0));
+  else if (kind === 'discard' || kind === 'used' || kind === 'split') patch.grams = Math.max(0, on - (grams ?? 0));
   else if (kind === 'convert' && type) { patch.type = type; patch.hydration = type === 'stiff' ? 0.5 : 1; }
   else if (kind === 'fridge') patch.inFridge = true;
   else if (kind === 'out') patch.inFridge = false;
